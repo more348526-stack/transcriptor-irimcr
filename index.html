@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transcriptor IRIMCR</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f4f5f7; color: #1a1a2e; min-height: 100vh; }
+  .header { background: #1a1a2e; color: white; padding: 1.25rem 2rem; display: flex; align-items: center; gap: 12px; }
+  .header h1 { font-size: 18px; font-weight: 600; }
+  .header span { font-size: 13px; opacity: 0.6; }
+  .container { max-width: 700px; margin: 2rem auto; padding: 0 1rem; }
+  .card { background: white; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .step-label { font-size: 11px; font-weight: 700; color: #888; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+  .step-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .step-desc { font-size: 13px; color: #666; margin-bottom: 14px; }
+  .upload-zone { border: 2px dashed #ddd; border-radius: 10px; padding: 1.5rem; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; background: #fafafa; }
+  .upload-zone:hover, .upload-zone.drag { border-color: #5c6bc0; background: #f0f2ff; }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 32px; margin-bottom: 8px; }
+  .upload-text { font-size: 13px; color: #666; }
+  .upload-text strong { color: #1a1a2e; }
+  .file-badge { display: inline-flex; align-items: center; gap: 8px; background: #f0f2ff; border: 1px solid #c5cae9; border-radius: 8px; padding: 7px 12px; font-size: 13px; margin-top: 10px; }
+  .file-badge .rm { cursor: pointer; color: #999; font-size: 16px; line-height: 1; }
+  .file-badge .rm:hover { color: #e53935; }
+  .saved-badge { display: inline-flex; align-items: center; gap: 8px; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 8px; padding: 7px 12px; font-size: 13px; color: #2e7d32; margin-top: 10px; }
+  .saved-badge button { background: none; border: none; cursor: pointer; color: #2e7d32; font-size: 13px; text-decoration: underline; }
+  .btn { width: 100%; padding: 12px; background: #1a1a2e; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+  .btn:hover:not(:disabled) { opacity: 0.85; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-sec { padding: 7px 14px; background: white; border: 1.5px solid #ccc; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500; }
+  .btn-sec:hover { background: #f4f5f7; }
+  .progress-wrap { margin-top: 1rem; display: none; }
+  .prog-label { font-size: 13px; color: #555; margin-bottom: 6px; }
+  .prog-bg { background: #eee; border-radius: 999px; height: 8px; overflow: hidden; }
+  .prog-bar { height: 8px; background: #1a1a2e; border-radius: 999px; transition: width 0.4s; width: 0%; }
+  .results { margin-top: 1rem; display: none; flex-direction: column; gap: 8px; }
+  .r-item { display: flex; align-items: center; justify-content: space-between; background: #f9f9f9; border: 1px solid #eee; border-radius: 10px; padding: 12px 14px; }
+  .r-left { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .d-ok { background: #43a047; }
+  .d-err { background: #e53935; }
+  .d-run { background: #fb8c00; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .r-name { font-size: 13px; font-weight: 600; }
+  .r-sub { font-size: 12px; color: #888; margin-top: 2px; }
+  .note { display: flex; align-items: flex-start; gap: 10px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px; padding: 12px 14px; font-size: 13px; color: #5d4037; }
+  hr { border: none; border-top: 1px solid #f0f0f0; margin: 1rem 0; }
+  .dl-all { margin-top: 1rem; display: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Transcriptor IRIMCR</h1>
+    <span>Formularios físicos → Excel SGI-F-165</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="card" id="card-excel">
+    <div class="step-label">Paso 1 — Solo la primera vez</div>
+    <div class="step-title">Formato Excel base</div>
+    <div class="step-desc">Sube el archivo <strong>FORMATO-IRIMCR-V7.xlsx</strong>. Se recuerda mientras tengas la pestaña abierta.</div>
+    <div id="excel-upload-area">
+      <div class="upload-zone" id="excel-zone">
+        <input type="file" id="excel-input" accept=".xlsx,.xls">
+        <div class="upload-icon">📋</div>
+        <div class="upload-text"><strong>Seleccionar Excel</strong><br>.xlsx o .xls</div>
+      </div>
+    </div>
+    <div id="excel-saved" style="display:none;">
+      <div class="saved-badge">
+        <span>✓</span>
+        <span id="excel-name">formato.xlsx</span>
+        <button id="excel-change">cambiar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-label">Paso 2 — Cada vez que proceses</div>
+    <div class="step-title">PDF escaneado</div>
+    <div class="step-desc">Sube el PDF con los formularios físicos escaneados. Se generará un Excel por cada página.</div>
+    <div class="upload-zone" id="pdf-zone">
+      <input type="file" id="pdf-input" accept=".pdf">
+      <div class="upload-icon">📄</div>
+      <div class="upload-text"><strong>Seleccionar PDF</strong><br>Una o varias páginas</div>
+    </div>
+    <div id="pdf-badge" style="display:none; margin-top:10px;"></div>
+
+    <hr>
+
+    <div class="note" style="margin-bottom:14px;">
+      <span style="font-size:18px;">🤖</span>
+      <span>La IA lee cada campo del formulario físico y lo coloca en la celda exacta del Excel. La firma se transcribe como texto escrito.</span>
+    </div>
+
+    <button class="btn" id="btn-process" disabled>Procesar documentos</button>
+
+    <div class="progress-wrap" id="prog-wrap">
+      <div class="prog-label" id="prog-label">Iniciando…</div>
+      <div class="prog-bg"><div class="prog-bar" id="prog-bar"></div></div>
+    </div>
+
+    <div class="results" id="results"></div>
+
+    <div class="dl-all" id="dl-all">
+      <button class="btn" id="btn-dl-all">⬇ Descargar todos los archivos</button>
+    </div>
+  </div>
+
+  <div class="note">
+    <span style="font-size:18px;">🔒</span>
+    <span>Los archivos se procesan en el servidor y no se almacenan. Cada sesión es independiente.</span>
+  </div>
+
+</div>
+
+<script>
+let excelFile = null, pdfFile = null, generatedFiles = [];
+
+const excelInput = document.getElementById('excel-input');
+const pdfInput = document.getElementById('pdf-input');
+const btnProcess = document.getElementById('btn-process');
+const excelSaved = document.getElementById('excel-saved');
+const excelUploadArea = document.getElementById('excel-upload-area');
+const excelName = document.getElementById('excel-name');
+const pdfBadge = document.getElementById('pdf-badge');
+const progWrap = document.getElementById('prog-wrap');
+const progBar = document.getElementById('prog-bar');
+const progLabel = document.getElementById('prog-label');
+const resultsEl = document.getElementById('results');
+const dlAll = document.getElementById('dl-all');
+
+excelInput.addEventListener('change', e => {
+  if (e.target.files[0]) {
+    excelFile = e.target.files[0];
+    excelName.textContent = excelFile.name;
+    excelUploadArea.style.display = 'none';
+    excelSaved.style.display = 'block';
+    checkReady();
+  }
+});
+
+document.getElementById('excel-change').addEventListener('click', () => {
+  excelFile = null;
+  excelUploadArea.style.display = 'block';
+  excelSaved.style.display = 'none';
+  excelInput.value = '';
+  checkReady();
+});
+
+pdfInput.addEventListener('change', e => {
+  if (e.target.files[0]) {
+    pdfFile = e.target.files[0];
+    pdfBadge.innerHTML = `<div class="file-badge"><span>📄</span><span>${pdfFile.name}</span><span class="rm" id="pdf-rm">&times;</span></div>`;
+    pdfBadge.style.display = 'block';
+    document.getElementById('pdf-rm').onclick = () => {
+      pdfFile = null; pdfBadge.innerHTML = ''; pdfBadge.style.display = 'none';
+      pdfInput.value = ''; checkReady();
+    };
+    checkReady();
+  }
+});
+
+function checkReady() { btnProcess.disabled = !(excelFile && pdfFile); }
+
+function addResult(page, status, filename) {
+  const item = document.createElement('div');
+  item.className = 'r-item';
+  item.id = `r-${page}`;
+  const dotClass = status === 'ok' ? 'd-ok' : status === 'running' ? 'd-run' : 'd-err';
+  const sub = status === 'running' ? 'Procesando con IA…' : status === 'ok' ? 'Transcrito correctamente' : 'Error al procesar';
+  item.innerHTML = `
+    <div class="r-left">
+      <span class="dot ${dotClass}" id="dot-${page}"></span>
+      <div>
+        <div class="r-name">${filename}</div>
+        <div class="r-sub" id="sub-${page}">${sub}</div>
+      </div>
+    </div>
+    <div id="btn-wrap-${page}"></div>`;
+  resultsEl.appendChild(item);
+  resultsEl.style.display = 'flex';
+}
+
+function updateResult(page, status, filename, b64, errMsg) {
+  const dot = document.getElementById(`dot-${page}`);
+  const sub = document.getElementById(`sub-${page}`);
+  const btnWrap = document.getElementById(`btn-wrap-${page}`);
+  if (!dot) return;
+  dot.className = `dot ${status === 'ok' ? 'd-ok' : 'd-err'}`;
+  sub.textContent = status === 'ok' ? 'Transcrito correctamente' : `Error: ${errMsg || 'desconocido'}`;
+  if (status === 'ok' && b64) {
+    const btn = document.createElement('button');
+    btn.className = 'btn-sec';
+    btn.textContent = 'Descargar';
+    btn.onclick = () => downloadFile(b64, filename);
+    btnWrap.appendChild(btn);
+  }
+}
+
+function downloadFile(b64, filename) {
+  const a = document.createElement('a');
+  a.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + b64;
+  a.download = filename;
+  a.click();
+}
+
+btnProcess.addEventListener('click', async () => {
+  btnProcess.disabled = true;
+  generatedFiles = [];
+  resultsEl.innerHTML = '';
+  resultsEl.style.display = 'none';
+  dlAll.style.display = 'none';
+  progWrap.style.display = 'block';
+  progLabel.textContent = 'Enviando archivos al servidor…';
+  progBar.style.width = '5%';
+
+  const formData = new FormData();
+  formData.append('pdf', pdfFile);
+  formData.append('excel', excelFile);
+
+  try {
+    progLabel.textContent = 'Procesando con IA… esto puede tardar unos segundos por página';
+    progBar.style.width = '30%';
+
+    const resp = await fetch('/api/process', { method: 'POST', body: formData });
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      progLabel.textContent = 'Error: ' + (data.error || 'Error del servidor');
+      btnProcess.disabled = false;
+      return;
+    }
+
+    progBar.style.width = '100%';
+    progLabel.textContent = `Listo — ${data.total} página${data.total !== 1 ? 's' : ''} procesada${data.total !== 1 ? 's' : ''}`;
+
+    for (const r of data.results) {
+      addResult(r.page, 'running', r.filename);
+      if (r.status === 'ok') {
+        updateResult(r.page, 'ok', r.filename, r.data, null);
+        generatedFiles.push({ filename: r.filename, data: r.data });
+      } else {
+        updateResult(r.page, 'error', r.filename, null, r.error);
+      }
+    }
+
+    if (generatedFiles.length > 1) dlAll.style.display = 'block';
+
+  } catch (err) {
+    progLabel.textContent = 'Error de conexión: ' + err.message;
+  }
+
+  btnProcess.disabled = false;
+});
+
+document.getElementById('btn-dl-all').addEventListener('click', () => {
+  generatedFiles.forEach(f => downloadFile(f.data, f.filename));
+});
+</script>
+</body>
+</html>
